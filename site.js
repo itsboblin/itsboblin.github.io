@@ -5,7 +5,19 @@ document.querySelectorAll('[data-project-list]').forEach(section=>{
   function apply(filter){let n=0;cards.forEach(card=>{card.hidden=filter!=='all'&&card.dataset.category!==filter;if(!card.hidden){n++;card.classList.remove('reveal');requestAnimationFrame(()=>card.classList.add('reveal'));}});controls.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));count.textContent=n+' project'+(n===1?'':'s');}
   controls.forEach(b=>b.addEventListener('click',()=>apply(b.dataset.filter)));apply('all');
 });
-document.querySelectorAll('.folder').forEach(b=>b.addEventListener('click',()=>b.setAttribute('aria-expanded',String(b.getAttribute('aria-expanded')!=='true'))));
+const folders=[...document.querySelectorAll('.folder')];
+const hoverable=matchMedia('(hover:hover) and (pointer:fine)');
+function expandFolder(b,open){if(open)folders.forEach(f=>{if(f!==b)f.setAttribute('aria-expanded','false')});b.setAttribute('aria-expanded',String(open));}
+folders.forEach(b=>{
+ if(!hoverable.matches){b.querySelector('.closed-hint').textContent='Tap to preview';b.querySelector('.open-hint').textContent='Tap to close';}
+ b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')expandFolder(b,true)});
+ b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse')expandFolder(b,false)});
+ b.addEventListener('click',e=>{if(hoverable.matches&&e.detail>0)expandFolder(b,true);else expandFolder(b,b.getAttribute('aria-expanded')!=='true')});
+ b.addEventListener('focus',()=>{if(b.matches(':focus-visible'))expandFolder(b,true)});
+ b.addEventListener('blur',()=>expandFolder(b,false));
+ b.addEventListener('keydown',e=>{if(e.key==='Escape')expandFolder(b,false)});
+});
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('.folder'))folders.forEach(b=>expandFolder(b,false))});
 document.querySelectorAll('.wave,.profile-row').forEach(b=>b.addEventListener('click',()=>{b.classList.toggle('active');b.closest('.hero')?.classList.toggle('waving')}));
 const reveals=[...document.querySelectorAll('.scroll-text')].map(p=>{
   const words=p.textContent.trim().split(/\s+/);p.replaceChildren(...words.flatMap((word,i)=>{const s=document.createElement('span');s.textContent=word;return i?[document.createTextNode(' '),s]:[s]}));return {p,words:[...p.children]};
