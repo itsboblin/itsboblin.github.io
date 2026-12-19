@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://itsboblin.github.io/sitemap.xml
