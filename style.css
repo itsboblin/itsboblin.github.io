@@ -55,3 +55,30 @@
 .film-link{display:inline-flex;align-items:center;gap:8px;font-size:15px;margin-top:16px;text-decoration:underline;text-underline-offset:4px}
 .film-link:hover{color:#555}
 @media(max-width:640px){.gallery-slide.video-slide{width:calc(100vw - 40px)}.video-slide video{object-fit:contain}}
+
+/* Drive Motorsports — the three independently playing 9:16 Story frames */
+.story-showcase{padding:0 24px 12px}
+.story-players{display:flex;justify-content:center;gap:24px;overflow-x:auto;scrollbar-width:none}
+.story-players::-webkit-scrollbar{display:none}
+.story-player{position:relative;isolation:isolate;flex:0 0 min(360px,calc((100% - 48px)/3));aspect-ratio:9/16;background:#111;border-radius:28px;overflow:hidden;color:white;container-type:inline-size;user-select:none}
+.story-video,.story-shade,.story-zones{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.story-video{display:block;pointer-events:none}
+.story-shade{background:linear-gradient(180deg,#0007 0%,transparent 22%,transparent 55%,#0009 100%);pointer-events:none}
+.story-zones{display:flex}
+.story-zone{flex:1;border:0;background:transparent;cursor:pointer;touch-action:pan-x pan-y}
+.story-header{position:absolute;left:14px;right:14px;top:14px;pointer-events:none;display:flex;flex-direction:column;gap:10px}
+.story-progress{display:flex;gap:4px;width:100%;pointer-events:auto}
+.story-bar{flex:1;min-width:0;height:12px;border:0;background:transparent;padding:5px 0;position:relative;cursor:pointer}
+.story-bar:before{content:"";position:absolute;left:0;right:0;top:0;height:2px;background:#ffffff59;border-radius:2px}
+.story-bar span{display:block;position:absolute;top:0;left:0;height:2px;width:var(--progress,0%);background:#fff;border-radius:2px}
+.story-author{display:flex;align-items:center;gap:8px;margin-top:-10px;white-space:nowrap;font-size:13px;font-size:clamp(9px,3.62cqw,13px);line-height:1.4}
+.story-author strong{font-weight:600}
+.story-author>span:last-child{opacity:.7}
+.story-avatar{border-radius:50%;width:28px;height:28px;display:grid;place-items:center;background:#fff;color:#111;font-size:11px;font-weight:600;flex-shrink:0}
+.story-bottom{position:absolute;bottom:24px;left:20px;right:14px;display:flex;align-items:flex-end;justify-content:space-between;gap:6px;pointer-events:none}
+.story-title{font-size:clamp(18px,6.67cqw,24px);line-height:1.1;letter-spacing:-.01em}
+.story-actions{display:flex;gap:5px;pointer-events:auto}
+.story-actions button{border:1px solid #ffffff50;background:#0005;color:#fff;border-radius:99px;font-size:11px;padding:7px 9px;white-space:nowrap}
+.story-actions button:hover{background:#000b}
+.story-hint{text-align:center;font-size:12px;color:var(--muted);margin-top:16px}
+@media(max-width:800px){.story-showcase{padding:0 0 12px}.story-players{justify-content:flex-start;gap:12px;scroll-snap-type:x mandatory}.story-player{flex-basis:min(360px,85vw);scroll-snap-align:start;border-radius:24px}}
