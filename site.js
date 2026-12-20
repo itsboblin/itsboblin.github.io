@@ -1,5 +1,14 @@
 document.documentElement.classList.add('js');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const motionButtons=[...document.querySelectorAll('.motion-toggle')];
+function setMotionPaused(paused){
+ document.documentElement.classList.toggle('animations-paused',paused);
+ motionButtons.forEach(b=>{b.setAttribute('aria-pressed',String(paused));b.textContent=paused?'Resume animations':'Pause animations';});
+}
+let motionPaused=reduce;
+try{motionPaused=reduce||sessionStorage.getItem('bob-motion-paused')==='true';}catch{}
+setMotionPaused(motionPaused);
+motionButtons.forEach(b=>b.addEventListener('click',()=>{motionPaused=!motionPaused;setMotionPaused(motionPaused);try{sessionStorage.setItem('bob-motion-paused',String(motionPaused));}catch{}}));
 document.querySelectorAll('[data-project-list]').forEach(section=>{
   const controls=[...section.querySelectorAll('[data-filter]')],cards=[...section.querySelectorAll('.work-card')],count=section.querySelector('.project-count');
   function apply(filter){let n=0;cards.forEach(card=>{card.hidden=filter!=='all'&&!card.dataset.category.split(/\s+/).includes(filter);if(!card.hidden){n++;card.classList.remove('reveal');requestAnimationFrame(()=>card.classList.add('reveal'));}});controls.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===filter)));count.textContent=n+' project'+(n===1?'':'s');}
@@ -43,16 +52,22 @@ document.querySelectorAll('.gallery').forEach(g=>{
  const films=[...g.querySelectorAll('.film-slide video')];
  if(films.length){
   const visibility=new Map(),manualPause=new Set();let active=null;
-  films.forEach(v=>{v.muted=true;v.defaultMuted=true;visibility.set(v,0);});
+  function ensureSource(v){if(!v.getAttribute('src')&&v.dataset.src)v.src=v.dataset.src;}
+  films.forEach(v=>{v.muted=true;v.defaultMuted=true;visibility.set(v,0);
+   v.addEventListener('pointerdown',()=>ensureSource(v),{once:true});
+   v.addEventListener('focus',()=>ensureSource(v),{once:true});
+   v.addEventListener('keydown',()=>ensureSource(v),{once:true});
+  });
   function pauseOutside(v){if(!v.paused){v.dataset.autoPausing='true';v.pause();}}
   function autoFilm(){
    const next=films.reduce((best,v)=>visibility.get(v)>(best?visibility.get(best):.55)?v:best,null);
    if(document.hidden){films.forEach(pauseOutside);active=null;return;}
+   if(next)ensureSource(next);
    if(next===active)return;
    films.forEach(v=>{if(v!==next)pauseOutside(v)});active=next;
    if(next&&!reduce&&!manualPause.has(next)&&next.paused&&!next.ended)next.play().catch(()=>{});
   }
-  const io=new IntersectionObserver(entries=>{entries.forEach(e=>visibility.set(e.target,e.isIntersecting?e.intersectionRatio:0));autoFilm();},{threshold:[0,.25,.55,.7,.85,1]});
+  const io=new IntersectionObserver(entries=>{entries.forEach(e=>{visibility.set(e.target,e.isIntersecting?e.intersectionRatio:0);if(e.isIntersecting&&e.intersectionRatio>=.25)ensureSource(e.target);});autoFilm();},{threshold:[0,.25,.55,.7,.85,1]});
   films.forEach(v=>{
    io.observe(v);
    v.addEventListener('play',()=>{delete v.dataset.autoPausing;manualPause.delete(v);active=v;films.forEach(other=>{if(other!==v)pauseOutside(other);});});
