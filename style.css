@@ -142,3 +142,6 @@
 .film-slide video{display:block;width:100%;height:100%;object-fit:contain;cursor:default}
 .film-caption{position:absolute;top:14px;left:14px;max-width:calc(100% - 28px);padding:6px 12px;border-radius:999px;background:#111b;color:white;font-size:13px;pointer-events:none}
 @media(max-width:640px){.gallery-slide.film-slide{width:calc(100vw - 40px);height:auto;aspect-ratio:16/9}.film-caption{top:8px;left:8px;font-size:12px}}
+
+/* Email is an actionable contact link, including without hover. */
+a.email,a.email-link{text-decoration:underline;text-decoration-color:#b6b6b3;text-decoration-thickness:1px;text-underline-offset:.18em}a.email:hover,a.email-link:hover{text-decoration-color:currentColor}
