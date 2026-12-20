@@ -28,10 +28,40 @@ function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scrollRe
 addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);scrollReveal();
 document.querySelectorAll('.gallery').forEach(g=>{
  const track=g.querySelector('.gallery-track'),slides=[...track.children],bar=g.querySelector('.progress span'),buttons=[...g.querySelectorAll('[data-direction]')];
+ // Play the original animation silently. Offer a pause control and respect reduced motion.
+ g.querySelectorAll('.video-slide').forEach(slide=>{
+   const video=slide.querySelector('video'),toggle=slide.querySelector('.video-toggle');
+   video.muted=true;
+   function sync(){toggle.setAttribute('aria-label',video.paused?'Play animation':'Pause animation');toggle.textContent=video.paused?'▶':'Ⅱ';}
+   video.addEventListener('play',sync);video.addEventListener('pause',sync);video.addEventListener('error',sync);
+   if(reduce)video.pause();else video.play().catch(sync);
+   toggle.addEventListener('click',()=>{if(video.paused)video.play().catch(sync);else video.pause();});
+   sync();
+ });
  if(!bar||buttons.length<2)return;
  function current(){return slides.reduce((best,s,i)=>Math.abs(s.offsetLeft-slides[0].offsetLeft-track.scrollLeft)<Math.abs(slides[best].offsetLeft-slides[0].offsetLeft-track.scrollLeft)?i:best,0);}
- function update(){const i=current();bar.style.width=((i+1)/slides.length*100)+'%';buttons[0].disabled=track.scrollLeft<3;buttons[1].disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-3;}
+ function update(){const i=current();bar.style.width=((i+1)/slides.length*100)+'%';buttons[0].disabled=track.scrollLeft<3;buttons[1].disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-3;track.classList.toggle('can-drag',track.scrollWidth>track.clientWidth+3);}
  buttons.forEach(b=>b.addEventListener('click',()=>{const i=Math.min(slides.length-1,Math.max(0,current()+Number(b.dataset.direction)));track.scrollTo({left:slides[i].offsetLeft-slides[0].offsetLeft,behavior:reduce?'instant':'smooth'});}));
  track.addEventListener('scroll',update,{passive:true});addEventListener('resize',update);update();
- track.addEventListener('wheel',e=>{if(Math.abs(e.deltaX)>Math.abs(e.deltaY))return;if(e.shiftKey){e.preventDefault();track.scrollLeft+=e.deltaY;}},{passive:false});
+ track.addEventListener('dragstart',e=>e.preventDefault());
+ let drag=null,wheelTimer;
+ track.addEventListener('pointerdown',e=>{
+   if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button,a')||track.scrollWidth<=track.clientWidth+3)return;
+   drag={id:e.pointerId,x:e.clientX,left:track.scrollLeft};
+   track.classList.add('is-dragging');
+   track.setPointerCapture(e.pointerId);e.preventDefault();
+ });
+ track.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){track.scrollLeft=drag.left-(e.clientX-drag.x);}});
+ function finish(e){if(drag?.id!==e.pointerId)return;drag=null;track.classList.remove('is-dragging');if(track.hasPointerCapture(e.pointerId))track.releasePointerCapture(e.pointerId);}
+ track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);track.addEventListener('lostpointercapture',finish);
+ // Vertical mouse-wheel movement advances the gallery until its edge, then releases the page.
+ // Trackpads retain their native horizontal scrolling.
+ track.addEventListener('wheel',e=>{
+   if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||!e.deltaY)return;
+   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?track.clientWidth:1);
+   const max=track.scrollWidth-track.clientWidth;
+   if((delta>0&&track.scrollLeft>=max-2)||(delta<0&&track.scrollLeft<=2)||max<=2)return;
+   e.preventDefault();track.classList.add('is-wheeling');track.scrollLeft+=delta;
+   clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>track.classList.remove('is-wheeling'),160);
+ },{passive:false});
 });
