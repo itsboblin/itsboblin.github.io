@@ -28,16 +28,39 @@ function schedule(){if(!scheduled){scheduled=true;requestAnimationFrame(scrollRe
 addEventListener('scroll',schedule,{passive:true});addEventListener('resize',schedule);scrollReveal();
 document.querySelectorAll('.gallery').forEach(g=>{
  const track=g.querySelector('.gallery-track'),slides=[...track.children],bar=g.querySelector('.progress span'),buttons=[...g.querySelectorAll('[data-direction]')];
- // Play the original animation silently. Offer a pause control and respect reduced motion.
+ // Auto-play the silent product animation only while it is visible; pause when scrolled away.
  g.querySelectorAll('.video-slide').forEach(slide=>{
    const video=slide.querySelector('video'),toggle=slide.querySelector('.video-toggle');
-   video.muted=true;
+   let userPaused=reduce,visible=false;video.muted=true;
    function sync(){toggle.setAttribute('aria-label',video.paused?'Play animation':'Pause animation');toggle.textContent=video.paused?'▶':'Ⅱ';}
+   function playback(){if(visible&&!userPaused&&!document.hidden)video.play().catch(sync);else video.pause();sync();}
    video.addEventListener('play',sync);video.addEventListener('pause',sync);video.addEventListener('error',sync);
-   if(reduce)video.pause();else video.play().catch(sync);
-   toggle.addEventListener('click',()=>{if(video.paused)video.play().catch(sync);else video.pause();});
-   sync();
+   toggle.addEventListener('click',()=>{userPaused=!video.paused;playback();});
+   new IntersectionObserver(entries=>{visible=entries[0].isIntersecting&&entries[0].intersectionRatio>=.35;playback();},{threshold:[0,.35]}).observe(slide);
+   document.addEventListener('visibilitychange',playback);sync();
  });
+ // Full films: lazy loading, default muted, native volume/seek controls.
+ const films=[...g.querySelectorAll('.film-slide video')];
+ if(films.length){
+  const visibility=new Map(),manualPause=new Set();let active=null;
+  films.forEach(v=>{v.muted=true;v.defaultMuted=true;visibility.set(v,0);});
+  function pauseOutside(v){if(!v.paused){v.dataset.autoPausing='true';v.pause();}}
+  function autoFilm(){
+   const next=films.reduce((best,v)=>visibility.get(v)>(best?visibility.get(best):.55)?v:best,null);
+   if(document.hidden){films.forEach(pauseOutside);active=null;return;}
+   if(next===active)return;
+   films.forEach(v=>{if(v!==next)pauseOutside(v)});active=next;
+   if(next&&!reduce&&!manualPause.has(next)&&next.paused&&!next.ended)next.play().catch(()=>{});
+  }
+  const io=new IntersectionObserver(entries=>{entries.forEach(e=>visibility.set(e.target,e.isIntersecting?e.intersectionRatio:0));autoFilm();},{threshold:[0,.25,.55,.7,.85,1]});
+  films.forEach(v=>{
+   io.observe(v);
+   v.addEventListener('play',()=>{delete v.dataset.autoPausing;manualPause.delete(v);active=v;films.forEach(other=>{if(other!==v)pauseOutside(other);});});
+   v.addEventListener('pause',()=>{if(v.dataset.autoPausing){delete v.dataset.autoPausing;}else if(!v.ended)manualPause.add(v);});
+   v.addEventListener('volumechange',()=>{if(!v.muted&&v.volume>0)films.forEach(other=>{if(other!==v)other.muted=true;});});
+  });
+  document.addEventListener('visibilitychange',autoFilm);
+ }
  if(!bar||buttons.length<2)return;
  function current(){return slides.reduce((best,s,i)=>Math.abs(s.offsetLeft-slides[0].offsetLeft-track.scrollLeft)<Math.abs(slides[best].offsetLeft-slides[0].offsetLeft-track.scrollLeft)?i:best,0);}
  function update(){const i=current();bar.style.width=((i+1)/slides.length*100)+'%';buttons[0].disabled=track.scrollLeft<3;buttons[1].disabled=track.scrollLeft+track.clientWidth>=track.scrollWidth-3;track.classList.toggle('can-drag',track.scrollWidth>track.clientWidth+3);}
@@ -46,7 +69,7 @@ document.querySelectorAll('.gallery').forEach(g=>{
  track.addEventListener('dragstart',e=>e.preventDefault());
  let drag=null,wheelTimer;
  track.addEventListener('pointerdown',e=>{
-   if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button,a')||track.scrollWidth<=track.clientWidth+3)return;
+   if(e.pointerType!=='mouse'||e.button!==0||e.target.closest('button,a,video')||track.scrollWidth<=track.clientWidth+3)return;
    drag={id:e.pointerId,x:e.clientX,left:track.scrollLeft};
    track.classList.add('is-dragging');
    track.setPointerCapture(e.pointerId);e.preventDefault();
@@ -54,15 +77,12 @@ document.querySelectorAll('.gallery').forEach(g=>{
  track.addEventListener('pointermove',e=>{if(drag?.id===e.pointerId){track.scrollLeft=drag.left-(e.clientX-drag.x);}});
  function finish(e){if(drag?.id!==e.pointerId)return;drag=null;track.classList.remove('is-dragging');if(track.hasPointerCapture(e.pointerId))track.releasePointerCapture(e.pointerId);}
  track.addEventListener('pointerup',finish);track.addEventListener('pointercancel',finish);track.addEventListener('lostpointercapture',finish);
- // Vertical mouse-wheel movement advances the gallery until its edge, then releases the page.
- // Trackpads retain their native horizontal scrolling.
+ // Keep normal vertical page scrolling. Mouse drag, trackpad/swipe and navigation arrows remain available.
  track.addEventListener('wheel',e=>{
-   if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||!e.deltaY)return;
-   const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?track.clientWidth:1);
+   if(!e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||!e.deltaY)return;
    const max=track.scrollWidth-track.clientWidth;
-   if((delta>0&&track.scrollLeft>=max-2)||(delta<0&&track.scrollLeft<=2)||max<=2)return;
-   e.preventDefault();track.classList.add('is-wheeling');track.scrollLeft+=delta;
-   clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>track.classList.remove('is-wheeling'),160);
+   if(max<=2)return;
+   e.preventDefault();track.scrollLeft+=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?track.clientWidth:1);
  },{passive:false});
 });
 
@@ -88,3 +108,6 @@ document.querySelectorAll('.story-player').forEach(player=>{
  const observer=new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible&&!video.getAttribute('src'))load(0);else playback()}, {threshold:.25});
  observer.observe(player);document.addEventListener('visibilitychange',playback);sync();
 });
+
+// Contact email copy, with a readable fallback if clipboard access is unavailable.
+document.querySelectorAll("[data-copy-email]").forEach(button=>button.addEventListener("click",async()=>{const status=button.parentElement.querySelector(".copy-status");try{await navigator.clipboard.writeText(button.dataset.copyEmail);status.textContent="Email copied.";}catch{status.textContent="Select the email address above to copy it.";}}));
