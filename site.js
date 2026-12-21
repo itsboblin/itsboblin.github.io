@@ -1,3 +1,90 @@
+// Website analytics: load GA4 only after a visitor chooses to allow analytics.
+// #analytics-off remembers an opt-out on this browser, before any Google requests.
+(() => {
+  const id = 'G-W9TKP0NZ6X';
+  const key = 'bob-portfolio-analytics-consent-v1';
+  const disableKey = 'ga-disable-' + id;
+  if (location.hostname !== 'itsboblin.github.io') return;
+  let choice = null, started = false;
+  try { choice = localStorage.getItem(key); } catch {}
+  function remember(value) {
+    choice = value;
+    try { localStorage.setItem(key, value); } catch {}
+    window[disableKey] = value !== 'allow';
+  }
+  const ownVisit = location.hash === '#analytics-off';
+  if (ownVisit || navigator.globalPrivacyControl === true) {
+    remember('deny');
+    if (ownVisit) history.replaceState(null, '', location.pathname + location.search);
+  }
+  window[disableKey] = choice !== 'allow';
+  function start() {
+    if (started || choice !== 'allow' || navigator.globalPrivacyControl === true) return;
+    started = true;
+    window[disableKey] = false;
+    window.dataLayer = window.dataLayer || [];
+    window.gtag = window.gtag || function () { window.dataLayer.push(arguments); };
+    window.gtag('consent', 'default', {
+      analytics_storage: 'granted', ad_storage: 'denied',
+      ad_user_data: 'denied', ad_personalization: 'denied'
+    });
+    window.gtag('js', new Date());
+    window.gtag('config', id, {
+      allow_google_signals: false, allow_ad_personalization_signals: false,
+      page_location: location.origin + location.pathname,
+      cookie_flags: 'SameSite=Lax;Secure'
+    });
+    const tag = document.createElement('script');
+    tag.async = true;
+    tag.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    document.head.appendChild(tag);
+  }
+  function stop() {
+    window[disableKey] = true;
+    if (started && window.gtag) window.gtag('consent', 'update', {analytics_storage: 'denied'});
+    for (const entry of document.cookie.split(';')) {
+      const name = entry.trim().split('=')[0];
+      if (name === '_ga' || name.startsWith('_ga_')) {
+        document.cookie = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+        document.cookie = name + '=; Max-Age=0; Path=/; Domain=itsboblin.github.io; Secure; SameSite=Lax';
+      }
+    }
+  }
+  const style = document.createElement('style');
+  style.textContent = '.analytics-preference{font:inherit;font-size:12px;color:inherit;background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px}.analytics-choice{position:fixed;right:16px;bottom:16px;max-width:360px;width:calc(100% - 32px);box-sizing:border-box;z-index:10000;padding:16px;border:1px solid #ddd;border-radius:14px;background:#fff;color:#151515;box-shadow:0 6px 30px #0002;font:14px/1.45 Arial,sans-serif}.analytics-choice[hidden]{display:none!important}.analytics-choice p{margin:0 0 12px;line-height:1.45}.analytics-choice a{color:inherit;text-decoration:underline}.analytics-choice .analytics-actions{display:flex;gap:8px;flex-wrap:wrap}.analytics-choice button{font:inherit;border:1px solid #222;border-radius:8px;padding:9px 13px;background:white;color:#222;cursor:pointer}.analytics-choice button:first-child{background:#222;color:white}';
+  document.head.appendChild(style);
+  const panel = document.createElement('aside');
+  panel.className = 'analytics-choice';
+  panel.setAttribute('aria-label','Analytics preferences');
+  panel.innerHTML = '<p>Optional analytics cookies help me understand how visitors use this portfolio. Google Analytics measures pages, interactions and approximate location; Cloudflare measures website traffic and performance. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google privacy information</a>.</p><div class="analytics-actions"><button type="button" data-analytics-allow>Allow analytics</button><button type="button" data-analytics-deny>Decline</button></div>';
+  panel.hidden = choice !== null;
+  document.body.appendChild(panel);
+  const pref = document.createElement('button');
+  pref.type = 'button';
+  pref.className = 'analytics-preference';
+  pref.textContent = 'Analytics preferences';
+  pref.addEventListener('click', () => { panel.hidden = !panel.hidden; if (!panel.hidden) panel.querySelector('button').focus(); });
+  const footer = document.querySelector('.foot-bottom') || document.querySelector('footer');
+  if (footer) footer.appendChild(pref);
+  panel.querySelector('[data-analytics-allow]').addEventListener('click', () => {
+    if (navigator.globalPrivacyControl === true) { remember('deny'); stop(); }
+    else { remember('allow'); if (started) location.reload(); else start(); }
+    panel.hidden = true;
+  });
+  panel.querySelector('[data-analytics-deny]').addEventListener('click', () => {
+    remember('deny'); stop(); panel.hidden = true;
+  });
+  if (choice === 'allow') start();
+  if (ownVisit) {
+    const status = document.createElement('div');
+    status.setAttribute('role','status');
+    status.className = 'analytics-choice';
+    status.textContent = 'Google Analytics is disabled for this browser.';
+    document.body.appendChild(status);
+    setTimeout(() => status.remove(), 4500);
+  }
+})();
+
 document.documentElement.classList.add('js');
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const motionButtons=[...document.querySelectorAll('.motion-toggle')];
